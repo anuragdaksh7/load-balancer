@@ -9,6 +9,11 @@ Bun.serve({
   port,
 
   fetch(req) {
+    const url = new URL(req.url);
+
+    if (url.pathname === "/health") {
+      return new Response("OK");
+    }
     return new Response("Hello from Bun! " + port);
   },
 });
