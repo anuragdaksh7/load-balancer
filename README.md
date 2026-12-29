@@ -1,4 +1,5 @@
 go run cmd/api/main.go http://localhost:3000 http://localhost:3001 http://localhost:3002
+go run -race cmd/api/main.go http://localhost:3000 http://localhost:3001 http://localhost:3002
 
 bun run index.ts --port 3000
 bun run index.ts --port 3001

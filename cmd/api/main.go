@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"time"
+	"sync"
 )
 
 type Server struct {
@@ -21,12 +22,16 @@ func main() {
 		log.Fatal("Usage: go run main.go <target-server-url> <target-server-url> ...")
 	}
 	args := os.Args[1:]
+	var mu sync.RWMutex
 
 	var servers = []Server{}
 	var healthyServers = []Server{}
 	var counter = 0
 
 	for _, arg := range args {
+		transport := &http.Transport{
+			ResponseHeaderTimeout: 3 * time.Second,
+		}
 		target, err := url.Parse(arg)
 		if err != nil {
 			log.Fatal("Error parsing URL:", err)
@@ -36,6 +41,7 @@ func main() {
 			Health:  true,
 			Proxy:   httputil.NewSingleHostReverseProxy(target),
 		})
+		servers[len(servers)-1].Proxy.Transport = transport
 	}
 
 	go func() {
@@ -60,16 +66,23 @@ func main() {
 				}
 				resp.Body.Close()
 			}
-			healthyServers = []Server{}
+			newHealthyServers := []Server{}
+
 			for _, server := range servers {
 				if server.Health {
-					healthyServers = append(healthyServers, server)
+					newHealthyServers = append(newHealthyServers, server)
 				}
 			}
+
+			mu.Lock()
+			healthyServers = newHealthyServers
+			mu.Unlock()
 		}
 	} ()
 
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+
 		if len(healthyServers) == 0 {
 			http.Error(w, "No healthy servers available", http.StatusServiceUnavailable)
 			return
@@ -77,6 +90,8 @@ func main() {
 		counter = counter % len(healthyServers)
 		server := healthyServers[counter]
 		counter = (counter + 1) % len(healthyServers)
+
+		mu.Unlock()
 
 		log.Printf("Forwarding %s %s to %s",
 				r.Method,
