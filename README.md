@@ -7,3 +7,6 @@ bun run index.ts --port 3002
 
 # misbehaves on about half of its requests (slow, 500, hang, temporary outage)
 bun run index.ts --port 3002 --chaos 0.5
+
+# metrics
+curl http://localhost:8080/metrics

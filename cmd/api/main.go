@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"load-balancer/internal/metrics"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -27,6 +28,7 @@ func main() {
 	var servers = []Server{}
 	var healthyServers = []Server{}
 	var counter = 0
+	stats := metrics.New(args)
 
 	for _, arg := range args {
 		transport := &http.Transport{
@@ -70,6 +72,7 @@ func main() {
 			newHealthyServers := []Server{}
 
 			for _, server := range servers {
+				stats.SetHealthy(server.Address, server.Health)
 				if server.Health {
 					newHealthyServers = append(newHealthyServers, server)
 				}
@@ -96,6 +99,7 @@ func main() {
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		server, ok := nextServer()
 		if !ok {
+			stats.NoHealthyServer()
 			http.Error(w, "No healthy servers available", http.StatusServiceUnavailable)
 			return
 		}
@@ -105,8 +109,9 @@ func main() {
 				server.Address,
 		)
 
-		server.Proxy.ServeHTTP(w, r)
+		stats.Serve(server.Address, server.Proxy, w, r)
 	})
+	http.Handle("/metrics", stats)
 
 	fmt.Println("Server running on :8080")
 
