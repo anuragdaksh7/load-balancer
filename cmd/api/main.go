@@ -4,12 +4,13 @@ import (
 	"fmt"
 	"load-balancer/internal/metrics"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
-	"time"
 	"sync"
+	"time"
 )
 
 type Server struct {
@@ -32,7 +33,18 @@ func main() {
 
 	for _, arg := range args {
 		transport := &http.Transport{
+			DialContext: (&net.Dialer{
+					Timeout:   5 * time.Second,
+					KeepAlive: 30 * time.Second,
+			}).DialContext,
+
 			ResponseHeaderTimeout: 3 * time.Second,
+
+			MaxIdleConns:        100,
+			MaxIdleConnsPerHost: 20,
+			MaxConnsPerHost:     50,
+
+			IdleConnTimeout: 90 * time.Second,
 		}
 		target, err := url.Parse(arg)
 		if err != nil {
