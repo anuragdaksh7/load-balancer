@@ -80,19 +80,24 @@ func main() {
 		}
 	} ()
 
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	nextServer := func() (Server, bool) {
 		mu.Lock()
+		defer mu.Unlock()
 
 		if len(healthyServers) == 0 {
+			return Server{}, false
+		}
+		server := healthyServers[counter%len(healthyServers)]
+		counter++
+		return server, true
+	}
+
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		server, ok := nextServer()
+		if !ok {
 			http.Error(w, "No healthy servers available", http.StatusServiceUnavailable)
 			return
 		}
-		counter = counter % len(healthyServers)
-		server := healthyServers[counter]
-		counter = (counter + 1) % len(healthyServers)
-
-		mu.Unlock()
-
 		log.Printf("Forwarding %s %s to %s",
 				r.Method,
 				r.URL.Path,
