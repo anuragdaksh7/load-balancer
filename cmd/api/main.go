@@ -52,18 +52,19 @@ func main() {
 			for i := range servers {
 				server := &servers[i]
 				fmt.Printf("Checking health of %s\n", server.Address)
-				resp, err := http.Get(server.Address + "/health")
+
+				client := http.Client{
+					Timeout: 3 * time.Second,
+				}
+
+				resp, err := client.Get(server.Address + "/health")
 				server.Health = true
 				if err != nil {
 					log.Printf("Health check failed for %s: %v", server.Address, err)
 					server.Health = false
 					continue
 				}
-				if resp.StatusCode != http.StatusOK {
-					log.Printf("Health check failed for %s: status code %d", server.Address, resp.StatusCode)
-					server.Health = false
-					continue
-				}
+				server.Health = resp.StatusCode == http.StatusOK
 				resp.Body.Close()
 			}
 			newHealthyServers := []Server{}
